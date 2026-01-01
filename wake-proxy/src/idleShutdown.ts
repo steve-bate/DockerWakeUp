@@ -71,7 +71,7 @@ async function areServicesRunning(composeDir: string): Promise<boolean> {
           }
           const result = JSON.parse(stdout);
           console.log("Docker compose ps result:", result);
-          return resolve(Array.isArray(result) && result.length > 0);
+          return resolve(true);
         } catch {
           console.error(`Failed to parse docker compose ls output:`, stdout);
           return resolve(false);
