@@ -5,9 +5,9 @@ Requires=docker.service
 
 [Service]
 Type=simple
-User=replace-with-your-username
-Group=docker
-WorkingDirectory=/full/path/to/docker-wakeup/wake-proxy
+User=steve
+Group=steve
+WorkingDirectory=/home/steve/docker/dockerwakeup/wake-proxy
 ExecStart=/usr/bin/node dist/wake-proxy.js
 Restart=always
 RestartSec=10
@@ -21,7 +21,7 @@ SyslogIdentifier=docker-wakeup
 # Security
 NoNewPrivileges=true
 ProtectSystem=strict
-ProtectHome=true
+# ProtectHome=true
 ReadWritePaths=/tmp
 
 [Install]
