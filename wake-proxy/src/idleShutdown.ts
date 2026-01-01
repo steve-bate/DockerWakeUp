@@ -10,24 +10,33 @@ if (!fs.existsSync(tmpDir)) {
   fs.mkdirSync(tmpDir, { recursive: true });
 }
 
+function checkContainers(
+  services: Record<string, { route: string; composeDir: string }>,
+  idleThreshold: number
+) {
+  Object.values(services).forEach(async (svc) => {
+    const lastFile = path.join(tmpDir, `last_access_${svc.route}`);
+    let lastAccess: number;
+    if (fs.existsSync(lastFile)) {
+      lastAccess = parseInt(fs.readFileSync(lastFile, "utf8"), 10);
+    } else {
+      // If no last access file, use container start time
+      lastAccess = getContainerStartedAt(svc.route);
+    }
+    const now = Date.now();
+    const idleTime = now - lastAccess;
+    if (idleTime > idleThreshold * 1000) {
+      await stopContainer(svc.route, svc.composeDir);
+    }
+  });
+}
+
 export function startIdleShutdownChecker(services: Record<string, { route: string; composeDir: string }>, idleThreshold: number) {
   setInterval(() => {
-    Object.values(services).forEach((svc) => {
-      const lastFile = path.join(tmpDir, `last_access_${svc.route}`);
-      let lastAccess: number;
-      if (fs.existsSync(lastFile)) {
-        lastAccess = parseInt(fs.readFileSync(lastFile, "utf8"), 10);
-      } else {
-        // If no last access file, use container start time
-        lastAccess = getContainerStartedAt(svc.route);
-      }
-      const now = Date.now();
-      const idleTime = now - lastAccess;
-      if (idleTime > idleThreshold * 1000) {
-        stopContainer(svc.route);
-      }
-    });
+    checkContainers(services, idleThreshold);
   }, 5 * 60 * 1000); // 5 minutes
+  console.log("Initial idle shutdown check started");
+  checkContainers(services, idleThreshold);
 }
 
 function getContainerStartedAt(containerName: string): number {
@@ -42,13 +51,30 @@ function getContainerStartedAt(containerName: string): number {
   }
 }
 
-function stopContainer(containerName: string) {
-  const cmd = `docker stop ${containerName}`;
-  exec(cmd, (err, stdout, stderr) => {
-    if (err) {
-      console.error(`Failed to stop container ${containerName}:`, stderr);
-    } else {
-      console.log(`Stopped idle container: ${containerName}`);
-    }
+async function stopContainer(containerName: string, composeDir: string) {
+  return new Promise((resolve, reject) => {
+    const cmd = "docker compose -f docker-compose.yml down";
+
+    exec(
+      cmd,
+      { cwd: composeDir, env: process.env },
+      (err: Error | null, stdout: string, stderr: string) => {
+        if (!err) {
+          console.log(`Stopped idle services: ${containerName}`);
+          return resolve(stdout);
+        }
+        else {
+          return reject(stderr);
+        }
+      }
+    );
   });
+  // const cmd = `docker stop ${containerName}`;
+  // exec(cmd, (err, stdout, stderr) => {
+  //   if (err) {
+  //     console.error(`Failed to stop container ${containerName}:`, stderr);
+  //   } else {
+  //     console.log(`Stopped idle container: ${containerName}`);
+  //   }
+  // });
 }
