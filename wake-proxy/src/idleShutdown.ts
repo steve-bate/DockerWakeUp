@@ -26,6 +26,7 @@ function checkContainers(
     const now = Date.now();
     const idleTime = now - lastAccess;
     if (idleTime > idleThreshold * 1000) {
+      console.log(`Service ${svc.route} has been idle for ${idleTime / 1000}s, stopping...`);
       await stopContainer(svc.route, svc.composeDir);
     }
   });
@@ -51,8 +52,41 @@ function getContainerStartedAt(containerName: string): number {
   }
 }
 
+async function areServicesRunning(composeDir: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const cmd = "docker compose ps --format=json";
+    
+    exec(
+      cmd,
+      { cwd: composeDir, env: process.env },
+      (err: Error | null, stdout: string, stderr: string) => {
+        if (err) {
+          console.error(`Failed to check compose services:`, stderr);
+          return resolve(false);
+        }
+        
+        try {
+          if (!stdout) {
+            return resolve(false);
+          }
+          const result = JSON.parse(stdout);
+          console.log("Docker compose ps result:", result);
+          return resolve(Array.isArray(result) && result.length > 0);
+        } catch {
+          console.error(`Failed to parse docker compose ls output:`, stdout);
+          return resolve(false);
+        }
+      }
+    );
+  });
+}
+
 async function stopContainer(containerName: string, composeDir: string) {
-  return new Promise((resolve, reject) => {
+  return new Promise(async (resolve, reject) => {
+    if (!await areServicesRunning(composeDir)) {
+      return resolve("");
+    }
+
     const cmd = "docker compose -f docker-compose.yml down";
 
     exec(
