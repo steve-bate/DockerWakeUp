@@ -26,7 +26,7 @@ function checkContainers(
     const now = Date.now();
     const idleTime = now - lastAccess;
     if (idleTime > idleThreshold * 1000) {
-      console.log(`Service ${svc.route} has been idle for ${idleTime / 1000}s, stopping...`);
+      //console.log(`Service ${svc.route} has been idle for ${idleTime / 1000}s, stopping...`);
       await stopContainer(svc.route, svc.composeDir);
     }
   });
